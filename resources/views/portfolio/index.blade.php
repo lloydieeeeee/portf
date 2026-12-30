@@ -404,36 +404,67 @@
 {{-- CONTACT SECTION --}}
 {{-- ========================================= --}}
 
-<section id="contact"
-         class="border-t border-line px-6 py-24">
+@php
+    $contacts = [
+        ['Phone', '0907 883 0413', 'Give me a call', 'tel:+639078830413'],
+        ['Telegram', '@itslloydiee', 'Let’s chat', 'https://t.me/itslloydiee'],
+        ['WhatsApp', 'Message me', 'Connect directly', 'https://wa.me/639078830413'],
+    ];
+@endphp
 
-    <div class="reveal mx-auto max-w-7xl">
+<style>
+    .contact { padding: 7rem 1.5rem 5rem; border-top: 1px solid var(--color-line); }
+    .contact-grid { display: grid; gap: 3rem; max-width: 80rem; margin: 0 auto; }
+    .contact h2 { font-family: var(--font-display); font-size: clamp(2.5rem, 5vw, 4.5rem); font-weight: 700; line-height: 1.05; }
+    .contact-intro { max-width: 34rem; margin-top: 1.5rem; font-size: 1.125rem; line-height: 1.7; color: var(--color-muted); }
+    .contact-cta { display: inline-flex; gap: 1rem; margin-top: 2rem; padding: 1.1rem 1.75rem; border: 1px solid var(--color-accent); font-weight: 600; transition: background-color .2s, color .2s; }
+    .contact-cta:hover { background: var(--color-accent); color: var(--color-paper); }
+    .contact-list { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+    .contact-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 1.75rem; border: 1px solid var(--color-line); background: color-mix(in srgb, var(--color-paper) 85%, transparent); transition: border-color .2s; }
+    .contact-card:hover { border-color: var(--color-accent); }
+    .contact-card span { display: block; }
+    .contact-label, .contact-note { font-size: .875rem; color: var(--color-muted); }
+    .contact-value { margin: .2rem 0; font-size: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
+    .contact a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 
-        <p class="font-mono text-sm text-accent">
-            05 / CONTACT
-        </p>
+    @media (min-width: 900px) {
+        .contact-grid { grid-template-columns: 1fr 1fr; gap: 5rem; align-items: center; }
+    }
+</style>
 
-        <h2 class="mt-5 font-display text-5xl
-                   font-bold md:text-7xl">
-            Let's build something.
-        </h2>
+<section id="contact" class="contact">
+    <div class="reveal contact-grid">
 
-        <p class="mt-6 max-w-xl text-lg
-                  leading-relaxed text-muted">
-            Interested in collaborating,
-            working together, or discussing
-            an opportunity?
-        </p>
+        <div>
+            <h2>Let’s build something.</h2>
 
-        <a href="mailto:{{ $profile['email'] }}"
-           class="mt-9 inline-block border-b-2
-                  border-accent pb-2 font-semibold
-                  transition hover:text-accent">
-            GET IN TOUCH ↗
-        </a>
+            <p class="contact-intro">
+                Whether it’s a project, a creative collaboration, or an opportunity
+                to grow together, I’d love to hear what you have in mind.
+            </p>
+
+            <a class="contact-cta" href="mailto:{{ $profile['email'] }}">
+                Start a conversation <span aria-hidden="true">↗</span>
+            </a>
+        </div>
+
+        <ul class="contact-list">
+            @foreach ($contacts as [$label, $value, $note, $url])
+                <li>
+                    <a class="contact-card" href="{{ $url }}"
+                       @if (str_starts_with($url, 'https')) target="_blank" rel="noopener noreferrer" @endif>
+                        <span>
+                            <span class="contact-label">{{ $label }}</span>
+                            <span class="contact-value">{{ $value }}</span>
+                            <span class="contact-note">{{ $note }}</span>
+                        </span>
+                        <span aria-hidden="true">↗</span>
+                    </a>
+                </li>
+            @endforeach
+        </ul>
 
     </div>
-
 </section>
 
 @endsection

@@ -1,4 +1,3 @@
-
 <?php
 
 return [
@@ -18,6 +17,12 @@ return [
         development, design, and technology.',
 
     'email' => 'johnlloydoresca6@gmail.com',
+
+    'phone' => '09078830413',
+
+    'telegram' => 'https://t.me/itslloydiee',
+
+    'whatsapp' => 'https://wa.me/639078830413?s=t',
 
     'education' => [
         'degree' => 'Bachelor of Science in Information Technology',
