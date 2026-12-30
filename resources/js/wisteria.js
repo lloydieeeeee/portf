@@ -1,15 +1,18 @@
 import '../css/wisteria.css';
+import myLines from './lyrics';
 
 const GROUND = 650;
 
-// Original lines written for this site. The blooms are spelled from them.
-const LINES = [
+// Your own lines go in lyrics.js. These are used while that file is empty.
+const DEFAULT_LINES = [
     'keep me close when the sky breaks',
     'i would stay through every storm',
     'let me be the place you rest',
     'all my quiet belongs to you',
     'hold on to me, i am yours tonight',
 ];
+const custom = myLines.filter(line => line.trim());
+const LINES = custom.length ? custom : DEFAULT_LINES;
 const SEASONS = {
     spring: { bloom: ['#4a249c', '#6a35cc', '#8a55ea', '#ab7dff', '#d3bcff'], leaf: ['#3f8f55', '#5fb46b', '#8fd185'], grass: ['#2f7a4a', '#4a9c5c', '#74bd6f'], strands: 170, leaves: 800, fall: ['#b791ff', '#d3bcff', '#f1e8ff'] },
     summer: { bloom: ['#3d2a94', '#5540bd', '#7560d8', '#9a89ea', '#c3b8fa'], leaf: ['#1f6b3a', '#2f8a46', '#55ad55'], grass: ['#24733a', '#389647', '#62b852'], strands: 75, leaves: 2100, fall: ['#7fc56b', '#c3b8fa'] },
@@ -25,9 +28,9 @@ const THEMES = {
     autumn: { day: ['#F9F1E4', '#9E5314', '#E3D3BB'], night: ['#1B1310', '#E8A24A', '#41302A'] },
     winter: { day: ['#F1F4F9', '#3A5F99', '#D2DAE6'], night: ['#0E1320', '#93B6F0', '#28334A'] },
 };
-const state = { season: 'spring', night: false, storm: true };
-try { Object.assign(state, JSON.parse(localStorage.getItem('portfolio-wisteria-v3')) || {}); } catch (e) { /* storage blocked */ }
-if (!SEASONS[state.season]) state.season = 'spring';
+const state = { season: 'autumn', night: false, storm: false };
+try { Object.assign(state, JSON.parse(localStorage.getItem('portfolio-wisteria-v4')) || {}); } catch (e) { /* storage blocked */ }
+if (!SEASONS[state.season]) state.season = 'autumn';
 const dark = () => state.night || state.storm;
 
 function applyTheme() {
@@ -40,7 +43,7 @@ function applyTheme() {
     };
     Object.entries(vars).forEach(([name, value]) => document.documentElement.style.setProperty(`--color-${name}`, value));
     document.documentElement.style.colorScheme = dark() ? 'dark' : 'light';
-    try { localStorage.setItem('portfolio-wisteria-v3', JSON.stringify(state)); } catch (e) { /* storage blocked */ }
+    try { localStorage.setItem('portfolio-wisteria-v4', JSON.stringify(state)); } catch (e) { /* storage blocked */ }
 }
 
 function makeScene() {
@@ -71,7 +74,7 @@ function init(root) {
     const stage = document.querySelector('[data-wisteria-stage]');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const small = innerWidth < 700;
-    const letters = LINES.join('').replace(/[^a-z]/g, '');
+    const letters = LINES.join('').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
     let seed = 11;
     const R = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };
@@ -302,7 +305,7 @@ function init(root) {
         // lines drifting across the sky like vines
         g.font = '13px monospace'; g.textBaseline = 'middle';
         g.fillStyle = dark() ? 'rgba(190,175,255,.16)' : 'rgba(90,60,150,.13)';
-        LINES.forEach((line, i) => {
+        LINES.slice(0, 5).forEach((line, i) => {
             const span = width + 420;
             const x = ((i * 390 + t * (12 + power * 160)) % span) - 320;
             g.fillText(line, x, height * (0.12 + i * 0.19) + Math.sin(t * 0.6 + i * 2) * 14);
@@ -412,7 +415,7 @@ function init(root) {
             p.r = clamp(p.r + dt * Math.sin(t * 0.8 + p.phase) * 60 * power, 40, 600);
             if (p.y > GROUND + 60) p.y = winter ? -40 : R(160, 380);
             const q = project(450 + Math.cos(p.a) * p.r, p.y, Math.sin(p.a) * p.r * 0.7);
-            const ch = winter ? (p.c % 3 ? '·' : '❄') : state.season === 'autumn' ? '♣' : p.c % 2 ? '✿' : '*';
+            const ch = letters[i % letters.length];
             put(g, ch, season.fall[p.c % season.fall.length], q[0], q[1], p.s * q[2]);
         }
 
@@ -450,7 +453,7 @@ function init(root) {
                 const x = ((p.a * 260 + t * (420 + p.speed * 260)) % (width + 200)) - 100;
                 const y = ((p.y / 720) * height + Math.sin(t * 3 + p.phase) * 60 + t * 40) % height;
                 f2.globalAlpha = 0.65 * power;
-                put(f2, winter ? '❄' : state.season === 'autumn' ? '♣' : '✿', season.fall[p.c % season.fall.length], x, y, p.s * 1.8);
+                put(f2, letters[i % letters.length], season.fall[p.c % season.fall.length], x, y, p.s * 1.8);
             }
             f2.globalAlpha = 1;
         }
