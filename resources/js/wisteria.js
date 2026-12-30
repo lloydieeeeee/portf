@@ -10,6 +10,8 @@ const LINES = [
     'all my quiet belongs to you',
     'hold on to me, i am yours tonight',
 ];
+// Words the storm tears loose
+const STORM_WORDS = ['yours', 'stay', 'hold on', 'keep me', 'always', 'come back', 'closer', 'tonight', 'do not let go', 'my love', 'here', 'still yours'];
 const SEASONS = {
     spring: { bloom: ['#4a249c', '#6a35cc', '#8a55ea', '#ab7dff', '#d3bcff'], leaf: ['#3f8f55', '#5fb46b', '#8fd185'], grass: ['#2f7a4a', '#4a9c5c', '#74bd6f'], strands: 170, leaves: 800, fall: ['#b791ff', '#d3bcff', '#f1e8ff'] },
     summer: { bloom: ['#3d2a94', '#5540bd', '#7560d8', '#9a89ea', '#c3b8fa'], leaf: ['#1f6b3a', '#2f8a46', '#55ad55'], grass: ['#24733a', '#389647', '#62b852'], strands: 75, leaves: 2100, fall: ['#7fc56b', '#c3b8fa'] },
@@ -140,7 +142,7 @@ function init(root) {
     }).sort((a, b) => a.y - b.y);
     const stars = Array.from({ length: 110 }, () => ({ x: R(-500, 1400), y: R(-60, 460), phase: R(0, 6.28), s: R(5, 13) }));
     const flyers = Array.from({ length: small ? 420 : 900 }, () => ({ a: R(0, 6.28), r: R(40, 560), y: R(80, 720), speed: R(0.5, 1.7), s: R(7, 15), phase: R(0, 6.28), c: R(0, 9) | 0 }));
-    const rain = Array.from({ length: small ? 320 : 750 }, () => ({ x: R(), y: R(), v: R(0.8, 1.7), l: R(18, 46) }));
+    const rain = Array.from({ length: small ? 480 : 1300 }, () => ({ x: R(), y: R(), v: R(0.8, 1.7), l: R(18, 46) }));
     const fireflies = Array.from({ length: 36 }, () => ({ x: R(100, 800), y: R(280, 660), phase: R(0, 6.28), speed: R(0.2, 0.7) }));
 
     /* ---------- hanging flower clusters, pre-drawn per season ---------- */
@@ -233,6 +235,62 @@ function init(root) {
     addEventListener('resize', resize);
     resize();
 
+    const gale = Array.from({ length: small ? 22 : 55 }, (_, i) => ({
+        x: R(), y: R(), depth: R(0.25, 1), phase: R(0, 6.28), turn: R(-2, 2), word: STORM_WORDS[i % STORM_WORDS.length],
+    }));
+    const funnel = Array.from({ length: small ? 40 : 90 }, (_, i) => ({
+        a: R(0, 6.28), h: R(0, 1), speed: R(0.7, 1.4), word: i % 3 ? letters[i % letters.length] : STORM_WORDS[i % STORM_WORDS.length],
+    }));
+
+    // Words ripped off the tree, spiralling around it like a tornado
+    function drawFunnel(t, dt) {
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        for (const w of funnel) {
+            w.a += dt * w.speed * 3.4;
+            w.h = (w.h + dt * w.speed * 0.14) % 1;
+            const radius = 90 + w.h * 420 + Math.sin(t * 2 + w.a) * 30;
+            const x = 450 + Math.cos(w.a) * radius, y = GROUND - w.h * 620 + Math.sin(w.a) * radius * 0.22;
+            const near = (Math.sin(w.a) + 1) / 2;
+            g.globalAlpha = power * (0.3 + near * 0.7) * Math.sin(w.h * Math.PI);
+            g.font = `bold ${12 + near * 20}px monospace`;
+            g.fillStyle = near > 0.6 ? '#f1eaff' : '#a98cff';
+            g.fillText(w.word, x, y);
+        }
+        g.globalAlpha = 1;
+    }
+
+    // Big words and wind streaks blasting across the whole screen
+    function drawGale(t, dt, gust, strength) {
+        f2.setTransform(dpr, 0, 0, dpr, 0, 0);
+        f2.lineWidth = 1.5;
+        for (let i = 0; i < 16; i++) {
+            const x = ((t * (900 + i * 70) + i * 517) % (width + 700)) - 350;
+            const y = ((i * 0.618) % 1) * height + Math.sin(t * 2 + i) * 30;
+            f2.strokeStyle = `rgba(210,220,255,${0.16 * power})`;
+            f2.beginPath(); f2.moveTo(x, y); f2.quadraticCurveTo(x + 130, y - 34, x + 280, y + 16); f2.stroke();
+        }
+        f2.textAlign = 'center'; f2.textBaseline = 'middle';
+        for (const [i, w] of gale.entries()) {
+            w.x += dt * (0.25 + w.depth * 0.75) * (1.2 + gust * 0.5);
+            w.y += dt * Math.sin(t * 2.5 + w.phase) * 0.22;
+            if (w.x > 1.2) { w.x = -0.2; w.y = R(0.05, 0.95); }
+            // fewer and fainter words once you are reading the page
+            if (strength < 0.5 && i % 5) continue;
+            const size = 10 + w.depth * w.depth * (small ? 30 : 48);
+            f2.save();
+            f2.translate(w.x * width, w.y * height);
+            f2.rotate(Math.sin(t * w.turn * 2 + w.phase) * 0.55);
+            f2.font = `bold ${size}px "Space Grotesk", monospace`;
+            // faint trail behind each word
+            f2.fillStyle = '#b79cff';
+            f2.globalAlpha = power * 0.16 * (0.3 + strength * 0.7); f2.fillText(w.word, -size * 1.1, size * 0.15);
+            f2.fillStyle = flash > 0.3 ? '#ffffff' : '#e4d8ff';
+            f2.globalAlpha = power * (0.25 + w.depth * 0.45) * (0.3 + strength * 0.7); f2.fillText(w.word, 0, 0);
+            f2.restore();
+        }
+        f2.globalAlpha = 1;
+    }
+
     function project(x, y, z) {
         const dx = x - 450, rx = dx * cos - z * sin, rz = dx * sin + z * cos, k = 1100 / (1100 + rz);
         return [450 + rx * k, 420 + (y - 420) * k, k, rz];
@@ -279,7 +337,7 @@ function init(root) {
         }
 
         // rolling storm clouds
-        if (power > 0.02) for (let i = 0; i < 14; i++) {
+        if (power > 0.02) for (let i = 0; i < 22; i++) {
             const radius = width * (0.14 + (i % 4) * 0.04);
             const x = ((i * 0.137 * width + t * (30 + (i % 5) * 18)) % (width + radius * 2)) - radius;
             const y = (i % 3) * height * 0.07 - 20 + Math.sin(t * 0.7 + i) * 12;
@@ -303,7 +361,10 @@ function init(root) {
         flash *= Math.exp(-dt * 5);
         quake *= Math.exp(-dt * 3);
         if (state.storm && !reduced.matches && t > nextBolt) {
-            nextBolt = t + R(3.5, 7); flash = 1; quake = 1;
+            nextBolt = t + R(2, 4.5); flash = 1; quake = 1.8;
+            document.querySelector('main')?.animate(
+                [0, -9, 8, -6, 4, -2, 0].map(v => ({ transform: `translate(${v}px, ${-v / 2}px)` })),
+                { duration: 480, easing: 'ease-out' });
             let x = R(0.1, 0.9) * width;
             const main = [[x, -20]];
             for (let y = 30; y < height * 0.85; y += 45) main.push([x += R(-42, 42), y]);
@@ -340,7 +401,7 @@ function init(root) {
             fit = homeFit + (fit - homeFit) * away;
             fade = 1 - away * (dark() ? 0.82 : 0.86);
         }
-        const shake = reduced.matches ? 0 : power * 4 + quake * 12;
+        const shake = reduced.matches ? 0 : power * 8 + quake * 16;
         g.setTransform(dpr * fit, 0, 0, dpr * fit,
             dpr * (cx - 450 * fit + Math.sin(t * 31) * shake),
             dpr * (cyPos - 390 * fit + Math.sin(t * 47) * shake * 0.6));
@@ -353,7 +414,7 @@ function init(root) {
             put(g, p.ch, season.grass[p.shade], p.x + sway, p.y, p.s);
         }
 
-        const lean = y => power * Math.pow(clamp((GROUND - y) / 480, 0, 1), 2) * (58 + gust * 46);
+        const lean = y => power * Math.pow(clamp((GROUND - y) / 480, 0, 1), 2) * (78 + gust * 66);
         for (const p of wood) {
             const q = project(p.x, p.y, p.z);
             put(g, p.ch, p.color, q[0] + lean(p.y), q[1], p.s * q[2]);
@@ -427,7 +488,7 @@ function init(root) {
             const split = (rain.length * 0.86) | 0;
             layer(g, 0, split, `rgba(160,185,255,${0.45 * power})`, 1, 1.5, 1);
             layer(f2, split, rain.length, `rgba(205,218,255,${0.28 * power})`, 1.8, 2.3, 1.7);
-            for (let i = 0; i < (small ? 14 : 34); i++) {
+            for (let i = 0; i < (small ? 30 : 90); i++) {
                 const p = flyers[i];
                 const x = ((p.a * 260 + t * (420 + p.speed * 260)) % (width + 200)) - 100;
                 const y = ((p.y / 720) * height + Math.sin(t * 3 + p.phase) * 60 + t * 40) % height;
@@ -435,6 +496,13 @@ function init(root) {
                 put(f2, winter ? '❄' : state.season === 'autumn' ? '♣' : '✿', season.fall[p.c % season.fall.length], x, y, p.s * 1.8);
             }
             f2.globalAlpha = 1;
+            if (!reduced.matches) {
+                g.setTransform(dpr * fit, 0, 0, dpr * fit, dpr * (cx - 450 * fit), dpr * (cyPos - 390 * fit));
+                g.save(); g.globalCompositeOperation = 'source-over';
+                const before = power; power *= fade; drawFunnel(t, dt); power = before;
+                g.restore();
+                drawGale(t, dt, gust, clamp((fade - 0.18) / 0.82, 0, 1));
+            }
         }
     }
 
@@ -442,6 +510,14 @@ function init(root) {
 }
 
 function start() {
+    // An older wisteria.blade.php may still be on the page: turn it into the empty stage.
+    const old = document.querySelector('[data-wisteria]');
+    if (old) {
+        old.replaceChildren();
+        old.removeAttribute('data-wisteria');
+        old.className = 'wisteria-stage';
+        old.setAttribute('data-wisteria-stage', '');
+    }
     applyTheme();
     init(makeScene());
 }
