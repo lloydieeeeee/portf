@@ -144,9 +144,11 @@ function init(root) {
     const fireflies = Array.from({ length: 36 }, () => ({ x: R(100, 800), y: R(280, 660), phase: R(0, 6.28), speed: R(0.2, 0.7) }));
 
     /* ---------- hanging flower clusters, pre-drawn per season ---------- */
-    let sprites = [];
+    let sprites = [], oldSprites = [], blend = 1, skyNow = null;
     function buildSprites(season) {
         seed = 500;
+        oldSprites = sprites;
+        blend = oldSprites.length ? 0 : 1;
         const colors = !dark() && season === 'winter'
             ? ['#3f4f7d', '#53699a', '#6d85b5', '#8aa1cb', '#a9bcdd']
             : !dark() && season === 'spring'
@@ -239,7 +241,7 @@ function init(root) {
     }
 
     /* ---------- animation ---------- */
-    let time = 0, last = 0, flash = 0, nextBolt = 2, bolt = [], quake = 0;
+    let glide = 0, time = 0, last = 0, flash = 0, nextBolt = 2, bolt = [], quake = 0;
 
     function frame(now) {
         requestAnimationFrame(frame);
@@ -247,8 +249,9 @@ function init(root) {
         const dt = Math.min(0.05, (now - last) / 1000 || 0.016) * slow;
         last = now; time += dt;
         const t = time, season = SEASONS[state.season], winter = state.season === 'winter';
-        night += ((state.night ? 1 : 0) - night) * Math.min(1, dt * 2);
-        power += ((state.storm ? 1 : 0) - power) * Math.min(1, dt * 1.6);
+        night += ((state.night ? 1 : 0) - night) * Math.min(1, dt * 1.2);
+        power += ((state.storm ? 1 : 0) - power) * Math.min(1, dt * 0.9);
+        blend = Math.min(1, blend + dt * 0.8);
         if (dragX === null) { yaw += spin * dt * 0.2 + dt * 0.04; spin *= Math.exp(-dt * 2); }
         cos = Math.cos(yaw); sin = Math.sin(yaw);
         const gust = Math.sin(t * 0.9) * 0.5 + Math.sin(t * 2.3) * 0.3 + Math.sin(t * 5.1) * 0.2;
@@ -260,23 +263,29 @@ function init(root) {
 
         // sky over the whole page
         const sky = g.createLinearGradient(0, 0, 0, height);
-        const top = state.storm ? '8,12,28' : state.night ? '28,18,70'
-            : { spring: '150,190,240', summer: '110,190,230', autumn: '236,170,110', winter: '150,175,215' }[state.season];
-        sky.addColorStop(0, `rgba(${top},${state.storm ? 0.95 : 0.5})`);
-        sky.addColorStop(1, `rgba(${top},${state.storm ? 0.25 : 0})`);
+        const dayTop = { spring: [150, 190, 240], summer: [110, 190, 230], autumn: [236, 170, 110], winter: [150, 175, 215] }[state.season];
+        const lerp = (a, b, k) => a.map((v, n) => v + (b[n] - v) * k);
+        skyNow = lerp(skyNow || dayTop, dayTop, Math.min(1, dt * 2));
+        const top = lerp(lerp(skyNow, [28, 18, 70], night), [8, 12, 28], power).map(Math.round).join(',');
+        sky.addColorStop(0, `rgba(${top},${0.5 + power * 0.45})`);
+        sky.addColorStop(1, `rgba(${top},${power * 0.25})`);
         g.fillStyle = sky; g.fillRect(0, 0, width, height);
 
-        if (!state.storm) {
-            if (state.night) for (const star of stars) {
-                g.globalAlpha = 0.25 + 0.75 * Math.pow(Math.sin(t * 1.3 + star.phase) * 0.5 + 0.5, 3);
-                put(g, star.s > 11 ? '✦' : '·', '#f1ecff', ((star.x + 500) / 1900) * width, ((star.y + 60) / 520) * height * 0.8, star.s * 1.2);
-            }
-            g.globalAlpha = 1;
-            const orbX = width * 0.92, orbY = 110;
-            g.fillStyle = state.night ? '#d9d2f5' : '#f0b84a';
-            g.beginPath(); g.arc(orbX, orbY, 24, 0, 6.29); g.fill();
-            if (state.night) { g.fillStyle = '#1c1540'; g.beginPath(); g.arc(orbX + 11, orbY - 8, 20, 0, 6.29); g.fill(); }
+        const clear = 1 - power;
+        if (night > 0.02) for (const star of stars) {
+            g.globalAlpha = night * clear * (0.25 + 0.75 * Math.pow(Math.sin(t * 1.3 + star.phase) * 0.5 + 0.5, 3));
+            put(g, star.s > 11 ? '✦' : '·', '#f1ecff', ((star.x + 500) / 1900) * width, ((star.y + 60) / 520) * height * 0.8, star.s * 1.2);
         }
+        const orbX = width * 0.92, orbY = 110 + power * 40;
+        g.globalAlpha = clear * (1 - night);
+        g.fillStyle = '#f0b84a';
+        g.beginPath(); g.arc(orbX, orbY, 24, 0, 6.29); g.fill();
+        g.globalAlpha = clear * night;
+        g.fillStyle = '#d9d2f5';
+        g.beginPath(); g.arc(orbX, orbY, 24, 0, 6.29); g.fill();
+        g.fillStyle = `rgb(${top})`;
+        g.beginPath(); g.arc(orbX + 11, orbY - 8, 20, 0, 6.29); g.fill();
+        g.globalAlpha = 1;
 
         // rolling storm clouds
         if (power > 0.02) for (let i = 0; i < 14; i++) {
@@ -331,7 +340,9 @@ function init(root) {
         let cx = width / 2, cyPos = height * 0.55, fade = 0.14, fit = Math.min(width / 760, height / 700);
         if (box) {
             const bottom = box.bottom + scrollY;
-            const away = clamp((scrollY - Math.max(0, bottom - height)) / (height * 0.55), 0, 1);
+            const target = clamp((scrollY - Math.max(0, bottom - height) * 0.6) / (height * 0.95), 0, 1);
+            glide += (target - glide) * (1 - Math.exp(-dt * 3));
+            const away = glide * glide * (3 - 2 * glide);
             const homeX = box.left + box.width / 2;
             const homeY = Math.max(box.top + box.height / 2, height * 0.52);
             const homeFit = width >= 1024 ? Math.min(height / 660, width * 0.56 / 760) : Math.min(box.width / 640, box.height / 620);
@@ -378,7 +389,14 @@ function init(root) {
             for (let i = 0; i < SLICES; i++) {
                 const angle = bend * (0.4 + (i / SLICES) * 0.9);
                 g.save(); g.translate(x, y); g.rotate(-angle);
-                g.drawImage(sprite.image, 0, i * part * 2, 160, part * 2, -40 * size, 0, 80 * size, part * size + 1);
+                if (blend < 1) {
+                    const before = oldSprites[r.sprite], was = g.globalAlpha;
+                    g.globalAlpha = was * (1 - blend);
+                    g.drawImage(before.image, 0, i * before.height / SLICES * 2, 160, before.height / SLICES * 2, -40 * size, 0, 80 * size, part * size + 1);
+                    g.globalAlpha = was * blend;
+                    g.drawImage(sprite.image, 0, i * part * 2, 160, part * 2, -40 * size, 0, 80 * size, part * size + 1);
+                    g.globalAlpha = was;
+                } else g.drawImage(sprite.image, 0, i * part * 2, 160, part * 2, -40 * size, 0, 80 * size, part * size + 1);
                 g.restore();
                 x += Math.sin(angle) * part * size; y += Math.cos(angle) * part * size;
             }

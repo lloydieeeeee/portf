@@ -74,3 +74,14 @@
 .wisteria-menu button:hover { color: var(--color-accent); }
 .wisteria-menu button[aria-pressed="true"] { color: var(--color-accent); }
 .wisteria-menu [data-toggle="storm"] { color: var(--color-muted); font-weight: 400; }
+
+/* lets the whole site fade between weathers and seasons */
+@property --color-paper { syntax: '<color>'; inherits: true; initial-value: #F7F5F0; }
+@property --color-ink { syntax: '<color>'; inherits: true; initial-value: #242321; }
+@property --color-accent { syntax: '<color>'; inherits: true; initial-value: #B84E2B; }
+@property --color-muted { syntax: '<color>'; inherits: true; initial-value: #746F68; }
+@property --color-line { syntax: '<color>'; inherits: true; initial-value: #DCD7CE; }
+
+:root {
+    transition: --color-paper 1.6s ease, --color-ink 1.6s ease, --color-accent 1.6s ease, --color-muted 1.6s ease, --color-line 1.6s ease;
+}
