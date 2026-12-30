@@ -1,0 +1,45 @@
+.wisteria {
+    position: relative;
+    height: min(88vh, 820px);
+    min-height: 480px;
+    overflow: hidden;
+    background: #0d0920;
+}
+
+.wisteria canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: pan-y;
+    cursor: grab;
+}
+
+.wisteria canvas:active { cursor: grabbing; }
+
+.wisteria-controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 10px;
+}
+
+.wisteria-controls button {
+    min-width: 40px;
+    padding: 8px 12px;
+    border: 1px solid rgb(255 255 255 / .25);
+    border-radius: 999px;
+    background: rgb(20 14 36 / .7);
+    color: #fff;
+    font: 600 12px/1 "Space Grotesk", sans-serif;
+    cursor: pointer;
+}
+
+.wisteria-controls button[aria-pressed="true"] {
+    background: var(--color-accent, #7440dd);
+    border-color: transparent;
+}
