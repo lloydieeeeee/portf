@@ -1,3 +1,4 @@
+/* Sits on the page itself: no box or sky of its own */
 .wisteria {
     width: 100%;
     min-width: 0;

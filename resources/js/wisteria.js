@@ -8,6 +8,67 @@ const SEASONS = {
     winter: { bloom: ['#5f6f9e', '#7f92bd', '#a3b5d8', '#c9d7ee', '#f4f8ff'], leaf: ['#c9d7ee', '#e8f0ff', '#ffffff'], grass: ['#8fa3c4', '#bccbe3', '#e6eefb'], strands: 55, leaves: 160, fall: ['#ffffff', '#e8f0ff'] },
 };
 
+/* ---------- site theme: applies to every page ---------- */
+const THEMES = {
+    //        day: paper, accent, line          night: paper, accent, line
+    spring: { day: ['#F7F5F0', '#B84E2B', '#DCD7CE'], night: ['#15121F', '#E8906C', '#352E47'] },
+    summer: { day: ['#F3F6EE', '#2F7A4B', '#D3DCCB'], night: ['#0F1714', '#70CB8C', '#263A30'] },
+    autumn: { day: ['#F9F1E4', '#9E5314', '#E3D3BB'], night: ['#1B1310', '#E8A24A', '#41302A'] },
+    winter: { day: ['#F1F4F9', '#3A5F99', '#D2DAE6'], night: ['#0E1320', '#93B6F0', '#28334A'] },
+};
+const state = { season: 'spring', night: false, storm: false };
+try { Object.assign(state, JSON.parse(localStorage.getItem('portfolio-wisteria')) || {}); } catch (e) { /* storage blocked */ }
+if (!SEASONS[state.season]) state.season = 'spring';
+
+function applyTheme() {
+    const [paper, accent, line] = THEMES[state.season][state.night ? 'night' : 'day'];
+    const vars = {
+        paper: state.storm ? `color-mix(in srgb, ${paper} 90%, #6b7488)` : paper,
+        accent, line,
+        ink: state.night ? '#F2EFF7' : '#242321',
+        muted: state.night ? '#ABA4BA' : '#6B665F',
+    };
+    Object.entries(vars).forEach(([name, value]) => document.documentElement.style.setProperty(`--color-${name}`, value));
+    document.documentElement.style.colorScheme = state.night ? 'dark' : 'light';
+    try { localStorage.setItem('portfolio-wisteria', JSON.stringify(state)); } catch (e) { /* storage blocked */ }
+}
+
+function startWeather() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cv = document.createElement('canvas');
+    cv.className = 'wisteria-weather';
+    cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    const g = cv.getContext('2d');
+    const bits = Array.from({ length: innerWidth < 700 ? 60 : 130 }, () => ({ x: Math.random(), y: Math.random(), v: 0.5 + Math.random(), p: Math.random() * 6.28 }));
+    let last = performance.now();
+    requestAnimationFrame(function draw(now) {
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        const w = innerWidth, h = innerHeight;
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        g.clearRect(0, 0, w, h);
+        const winter = state.season === 'winter', rain = state.storm && !winter;
+        const colors = winter ? (state.night ? ['#ffffff'] : ['#8aa3cc']) : SEASONS[state.season].fall;
+        const count = state.storm || winter ? bits.length : Math.ceil(bits.length / 6);
+        g.font = '14px monospace';
+        g.strokeStyle = state.night ? 'rgba(190,205,255,.35)' : 'rgba(70,90,130,.3)';
+        for (let i = 0; i < count; i++) {
+            const b = bits[i];
+            b.y += dt * b.v * (rain ? 1.1 : state.storm ? 0.3 : 0.07);
+            b.x += dt * (state.storm ? b.v * (rain ? 0.35 : 0.5) : Math.sin(now / 900 + b.p) * 0.02);
+            if (b.y > 1.03) b.y = -0.03;
+            if (b.x > 1.03) b.x = -0.03;
+            const x = b.x * w, y = b.y * h;
+            if (rain && i % 3) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 6, y + 18); g.stroke(); continue; }
+            g.globalAlpha = 0.6;
+            g.fillStyle = colors[i % colors.length];
+            g.fillText(winter ? '*' : state.season === 'autumn' ? '♣' : '✿', x, y);
+            g.globalAlpha = 1;
+        }
+        requestAnimationFrame(draw);
+    });
+}
+
 function init(root) {
     const cv = root.querySelector('canvas');
     const g = cv.getContext('2d');
@@ -82,14 +143,17 @@ function init(root) {
     }).sort((a, b) => a.y - b.y);
     const stars = Array.from({ length: 110 }, () => ({ x: R(-500, 1400), y: R(-60, 460), phase: R(0, 6.28), s: R(5, 13) }));
     const flyers = Array.from({ length: small ? 260 : 520 }, () => ({ a: R(0, 6.28), r: R(40, 560), y: R(80, 720), speed: R(0.5, 1.7), s: R(7, 15), phase: R(0, 6.28), c: R(0, 9) | 0 }));
-    const rain = Array.from({ length: small ? 180 : 360 }, () => ({ x: R(), y: R(), v: R(0.9, 1.6), l: R(14, 32) }));
     const fireflies = Array.from({ length: 36 }, () => ({ x: R(100, 800), y: R(280, 660), phase: R(0, 6.28), speed: R(0.2, 0.7) }));
 
     /* ---------- hanging flower clusters, pre-drawn per season ---------- */
     let sprites = [];
     function buildSprites(season) {
         seed = 500;
-        const colors = SEASONS[season].bloom;
+        const colors = !state.night && season === 'winter'
+            ? ['#3f4f7d', '#53699a', '#6d85b5', '#8aa1cb', '#a9bcdd']
+            : !state.night && season === 'spring'
+                ? ['#3b1d86', '#5124ad', '#6a35cc', '#8550e6', '#9d6ff5']
+                : SEASONS[season].bloom;
         sprites = Array.from({ length: 24 }, (_, n) => {
             const c = document.createElement('canvas');
             const len = R(95, 235), width = R(15, 27);
@@ -113,9 +177,7 @@ function init(root) {
     }
 
     /* ---------- state and controls ---------- */
-    const hour = new Date().getHours();
-    const state = { season: 'spring', night: hour >= 18 || hour < 6, storm: false };
-    let night = state.night ? 1 : 0, power = 0, yaw = 0, spin = 0, zoom = 1, cos = 1, sin = 0;
+    let night = state.night ? 1 : 0, power = 0, yaw = 0, spin = 0, cos = 1, sin = 0;
     buildSprites(state.season);
 
     function refreshButtons() {
@@ -126,9 +188,10 @@ function init(root) {
     root.addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;
-        if (b.dataset.season) { state.season = b.dataset.season; buildSprites(state.season); }
+        if (b.dataset.season) state.season = b.dataset.season;
         if (b.dataset.toggle) state[b.dataset.toggle] = !state[b.dataset.toggle];
-        if (b.dataset.zoom) zoom = clamp(zoom * Number(b.dataset.zoom), 0.7, 1.8);
+        if (!b.dataset.toggle || b.dataset.toggle === 'night') buildSprites(state.season);
+        applyTheme();
         refreshButtons();
     });
     refreshButtons();
@@ -152,7 +215,7 @@ function init(root) {
         dpr = Math.min(devicePixelRatio || 1, small ? 1.5 : 2);
         width = cv.clientWidth; height = cv.clientHeight;
         cv.width = width * dpr; cv.height = height * dpr;
-        scale = Math.min(width / (small ? 720 : W), height / H);
+        scale = Math.min(width / 720, height / 640);
     }).observe(cv);
 
     function project(x, y, z) {
@@ -175,25 +238,19 @@ function init(root) {
         cos = Math.cos(yaw); sin = Math.sin(yaw);
         const gust = Math.sin(t * 0.9) * 0.5 + Math.sin(t * 2.3) * 0.3 + Math.sin(t * 5.1) * 0.2;
 
-        // sky
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const sky = g.createLinearGradient(0, 0, 0, height);
-        const dayTop = winter ? [150, 176, 210] : state.season === 'autumn' ? [122, 150, 190] : [118, 176, 232];
-        const dayLow = state.season === 'autumn' ? [250, 208, 164] : [222, 232, 250];
-        sky.addColorStop(0, mix(mix(dayTop, [78, 86, 108], power).match(/\d+/g).map(Number), [6, 4, 18], night));
-        sky.addColorStop(1, mix(mix(dayLow, [130, 134, 152], power).match(/\d+/g).map(Number), [34, 20, 66], night));
-        g.fillStyle = sky; g.fillRect(0, 0, width, height);
+        g.clearRect(0, 0, width, height);
 
-        // sun or moon
-        const orbX = width * (0.82 - night * 0.06), orbY = height * 0.17;
-        g.globalAlpha = 1 - power * 0.85;
-        const halo = g.createRadialGradient(orbX, orbY, 6, orbX, orbY, 90);
-        halo.addColorStop(0, night > 0.5 ? 'rgba(210,200,255,.55)' : 'rgba(255,225,130,.8)');
-        halo.addColorStop(1, 'rgba(255,230,180,0)');
-        g.fillStyle = halo; g.fillRect(orbX - 90, orbY - 90, 180, 180);
-        g.fillStyle = night > 0.5 ? '#efeaff' : '#ffe08a';
-        g.beginPath(); g.arc(orbX, orbY, 24, 0, 6.29); g.fill();
-        if (night > 0.5) { g.fillStyle = '#1c1238'; g.beginPath(); g.arc(orbX + 11, orbY - 8, 20, 0, 6.29); g.fill(); }
+        // soft rings and a sun or moon, echoing the site's line style
+        const styles = getComputedStyle(document.documentElement);
+        g.strokeStyle = styles.getPropertyValue('--color-accent');
+        g.globalAlpha = 0.22; g.lineWidth = 1;
+        g.beginPath(); g.arc(width / 2, height / 2, width * 0.47, 0, 6.29); g.setLineDash([3, 5]); g.stroke(); g.setLineDash([]);
+        g.globalAlpha = 1 - power * 0.8;
+        const orbX = width * 0.84, orbY = height * 0.14;
+        g.fillStyle = state.night ? '#d9d2f5' : '#f0b84a';
+        g.beginPath(); g.arc(orbX, orbY, 16, 0, 6.29); g.fill();
+        if (state.night) { g.fillStyle = styles.getPropertyValue('--color-paper'); g.beginPath(); g.arc(orbX + 8, orbY - 5, 14, 0, 6.29); g.fill(); }
         g.globalAlpha = 1;
 
         // lightning
@@ -204,14 +261,13 @@ function init(root) {
             for (let y = 30; y < height * 0.6; y += 40) bolt.push([x += R(-30, 30), y]);
         }
         if (flash > 0.02) {
-            g.fillStyle = `rgba(190,180,255,${flash * 0.2})`; g.fillRect(0, 0, width, height);
-            g.strokeStyle = `rgba(245,240,255,${flash})`; g.lineWidth = 2.5; g.beginPath();
+            g.strokeStyle = state.night ? `rgba(245,240,255,${flash})` : `rgba(110,90,200,${flash})`; g.lineWidth = 2.5; g.beginPath();
             bolt.forEach(p => g.lineTo(p[0], p[1])); g.stroke();
         }
 
         // scene
-        const s = scale * zoom;
-        g.setTransform(dpr * s, 0, 0, dpr * s, dpr * (width / 2 - 450 * s), dpr * (height - 40 - GROUND * s - 60 * scale));
+        const s = scale;
+        g.setTransform(dpr * s, 0, 0, dpr * s, dpr * (width / 2 - 450 * s), dpr * (height / 2 - 400 * s));
 
         for (const star of stars) {
             g.globalAlpha = night * (1 - power) * (0.3 + 0.7 * Math.pow(Math.sin(t * 1.3 + star.phase) * 0.5 + 0.5, 3));
@@ -219,12 +275,8 @@ function init(root) {
         }
         g.globalAlpha = 1;
 
-        const hill = winter ? [190, 204, 228] : state.season === 'autumn' ? [128, 96, 56] : [86, 142, 96];
-        g.fillStyle = mix(hill, [12, 18, 34], night * 0.85);
-        g.beginPath(); g.moveTo(-1600, 1600); g.lineTo(-1600, GROUND + 20);
-        g.quadraticCurveTo(450, GROUND - 55, 2500, GROUND + 20); g.lineTo(2500, 1600); g.fill();
-
         for (const p of grass) {
+            if (p.x < 180 || p.x > 720 || p.y > GROUND + 45) continue;
             const sway = Math.sin(t * (1.3 + power * 5) + p.x * 0.018 + p.phase * 0.3) * (2 + power * 5) + power * 12;
             put(g, p.ch, season.grass[p.shade], p.x + sway, p.y, p.s);
         }
@@ -282,19 +334,6 @@ function init(root) {
         }
         g.globalAlpha = 1;
 
-        // rain (winter storms use snow only)
-        if (power > 0.05 && !winter) {
-            g.setTransform(dpr, 0, 0, dpr, 0, 0);
-            g.strokeStyle = `rgba(190,205,255,${0.35 * power})`; g.lineWidth = 1; g.beginPath();
-            for (const d of rain) {
-                d.y += d.v * dt * 1.2; d.x += d.v * dt * 0.5;
-                if (d.y > 1) d.y -= 1.05;
-                if (d.x > 1) d.x -= 1.1;
-                g.moveTo(d.x * width, d.y * height);
-                g.lineTo(d.x * width + d.l * 0.45, d.y * height + d.l);
-            }
-            g.stroke();
-        }
     }
 
     // Only animate while the section is on screen.
@@ -305,6 +344,8 @@ function init(root) {
 }
 
 function start() {
+    applyTheme();
+    startWeather();
     document.querySelectorAll('[data-wisteria]').forEach(init);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

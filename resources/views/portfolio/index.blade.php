@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'John Lloyd Oresca | Portfolio')
@@ -79,98 +78,9 @@
 
         </div>
 
-        {{-- ================================= --}}
-        {{-- INTERACTIVE ORBITAL ARTWORK --}}
-        {{-- ================================= --}}
+        {{-- INTERACTIVE WISTERIA --}}
 
-        <div class="flex w-full min-w-0 flex-col
-                    items-center justify-center py-4">
-
-            <div id="orbital-art"
-                 class="orbital-art"
-                 role="group"
-                 aria-label="Interactive orbital sculpture">
-
-                {{-- BACKGROUND GRID --}}
-
-                <div class="orbital-grid"
-                     aria-hidden="true"></div>
-
-                {{-- AMBIENT GLOW --}}
-
-                <div class="orbital-aura"
-                     aria-hidden="true"></div>
-
-                {{-- OUTER RING --}}
-
-                <div class="orbital-ring orbital-ring--outer"
-                     aria-hidden="true"></div>
-
-                {{-- INNER RING --}}
-
-                <div class="orbital-ring orbital-ring--inner"
-                     aria-hidden="true"></div>
-
-                {{-- DRAGGABLE MIDDLE ORBIT --}}
-
-                <div id="orbital-control-track"
-                     class="orbital-control-track">
-
-                    <button
-                        id="orbital-drag-handle"
-                        class="orbital-drag-handle"
-                        type="button"
-                        aria-label="Drag to change the portfolio accent color"
-                        aria-describedby="orbital-instructions"
-                        title="Drag to change color">
-                    </button>
-
-                </div>
-
-                {{-- DECORATIVE PARTICLES --}}
-
-                <span class="orbital-dot orbital-dot--one"
-                      aria-hidden="true"></span>
-
-                <span class="orbital-dot orbital-dot--two"
-                      aria-hidden="true"></span>
-
-                {{-- LIQUID CENTER --}}
-
-                <div class="orbital-core-wrap">
-
-                    <button
-                        id="orbital-core"
-                        type="button"
-                        class="orbital-core"
-                        aria-label="Create a gentle water ripple"
-                        title="Touch the sphere">
-
-                        <span class="orbital-sheen"
-                              aria-hidden="true"></span>
-
-                        <span id="orbital-ripple-layer"
-                              class="orbital-ripple-layer"
-                              aria-hidden="true"></span>
-
-                    </button>
-
-                </div>
-
-            </div>
-
-            {{-- SUBTLE INSTRUCTION BELOW ART --}}
-
-            <p id="orbital-instructions"
-               class="mt-2 text-center font-mono
-                      text-[10px] tracking-widest text-muted">
-
-                DRAG THE ORBITING DOT TO CHANGE COLORS
-                · TAP THE CENTER
-
-            </p>
-
-        </div>
+        <x-wisteria />
 
     </div>
 
@@ -276,7 +186,7 @@
 
                     <div class="flex aspect-[4/3]
                                 items-center justify-center
-                                overflow-hidden bg-[#E7E2D8]">
+                                overflow-hidden bg-line">
 
                         @if($hasProjectImage)
 

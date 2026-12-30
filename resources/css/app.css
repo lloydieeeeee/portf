@@ -30,8 +30,8 @@ body {
     margin: 0;
     background: var(--color-paper);
     color: var(--color-ink);
-    font-family: var(--font-body);
     transition: background-color .6s, color .6s;
+    font-family: var(--font-body);
 }
 
 [x-cloak] {
