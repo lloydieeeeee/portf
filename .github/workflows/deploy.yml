@@ -1,0 +1,69 @@
+name: Deploy portfolio
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: production
+      APP_DEBUG: false
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Install and build
+        run: |
+          cp .env.example .env
+          composer install --no-dev --no-interaction --prefer-dist
+          php artisan key:generate
+          npm ci
+          npm run build
+
+      - name: Save the pages as static HTML
+        env:
+          BASE: /${{ github.event.repository.name }}
+        run: |
+          php artisan serve --port=8000 > serve.log 2>&1 &
+          curl --retry 10 --retry-connrefused --retry-delay 2 -fsS -o /dev/null http://127.0.0.1:8000
+          mkdir site
+          cp -r public/. site/
+          rm -f site/index.php site/.htaccess site/hot
+          curl -fsS http://127.0.0.1:8000 -o site/index.html
+          for slug in $(php -r '$c = require "config/portfolio.php"; foreach ($c["projects"] as $p) echo $p["slug"], PHP_EOL;'); do
+            mkdir -p "site/projects/$slug"
+            curl -fsS "http://127.0.0.1:8000/projects/$slug" -o "site/projects/$slug/index.html"
+          done
+          find site -name '*.html' -exec sed -i \
+            -e "s|http://127.0.0.1:8000#|$BASE/#|g" \
+            -e "s|http://127.0.0.1:8000\"|$BASE/\"|g" \
+            -e "s|http://127.0.0.1:8000|$BASE|g" {} +
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
