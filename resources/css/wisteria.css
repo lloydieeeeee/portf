@@ -1,60 +1,76 @@
-/* Sits on the page itself: no box or sky of its own */
-.wisteria {
-    width: 100%;
-    min-width: 0;
-    max-width: 600px;
-    margin-inline: auto;
+/* The tree and sky sit behind every page */
+.wisteria-sky,
+.wisteria-weather {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
 }
 
-.wisteria canvas {
-    display: block;
+.wisteria-sky { z-index: -1; }
+.wisteria-weather { z-index: 40; }
+
+.wisteria-stage {
     width: 100%;
-    aspect-ratio: 1;
-    touch-action: pan-y;
-    cursor: grab;
+    height: 62vh;
+    min-height: 340px;
 }
 
-.wisteria canvas:active { cursor: grabbing; }
+.wisteria-hero { touch-action: pan-y; }
 
-.wisteria-controls {
+@media (min-width: 1024px) {
+    .wisteria-stage { height: 75vh; }
+}
+
+/* A small, quiet flower in the corner */
+.wisteria-dock {
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    z-index: 45;
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
-    margin-top: 8px;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
 }
 
-.wisteria-controls button {
-    padding: 8px 12px;
+.wisteria-seed {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    color: var(--color-muted);
+    opacity: .35;
+    cursor: pointer;
+    transition: opacity .3s;
+}
+
+.wisteria-seed:hover,
+.wisteria-seed:focus-visible,
+.wisteria-seed[aria-expanded="true"] { opacity: 1; }
+
+.wisteria-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
     border: 1px solid var(--color-line);
-    border-radius: 999px;
+    border-radius: 14px;
+    background: var(--color-paper);
+}
+
+.wisteria-menu[hidden] { display: none; }
+
+.wisteria-menu button {
+    padding: 8px 14px;
+    border-radius: 8px;
     color: var(--color-ink);
     font: 600 12px/1 var(--font-display);
+    text-align: left;
     cursor: pointer;
 }
 
-.wisteria-controls button:hover { border-color: var(--color-accent); }
-
-.wisteria-controls button[aria-pressed="true"] {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: var(--color-paper);
-}
-
-.wisteria-hint {
-    margin-top: 12px;
-    text-align: center;
-    font: 10px/1.6 monospace;
-    letter-spacing: .15em;
-    color: var(--color-muted);
-}
-
-/* Petals, rain and snow over the whole page */
-.wisteria-weather {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 40;
-    pointer-events: none;
-}
+.wisteria-menu button:hover { color: var(--color-accent); }
+.wisteria-menu button[aria-pressed="true"] { color: var(--color-accent); }
+.wisteria-menu [data-toggle="storm"] { color: var(--color-muted); font-weight: 400; }

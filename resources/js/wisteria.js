@@ -1,6 +1,15 @@
 import '../css/wisteria.css';
 
-const W = 900, H = 760, GROUND = 650;
+const GROUND = 650;
+
+// Original lines written for this site. The blooms are spelled from them.
+const LINES = [
+    'keep me close when the sky breaks',
+    'i would stay through every storm',
+    'let me be the place you rest',
+    'all my quiet belongs to you',
+    'hold on to me, i am yours tonight',
+];
 const SEASONS = {
     spring: { bloom: ['#4a249c', '#6a35cc', '#8a55ea', '#ab7dff', '#d3bcff'], leaf: ['#3f8f55', '#5fb46b', '#8fd185'], grass: ['#2f7a4a', '#4a9c5c', '#74bd6f'], strands: 170, leaves: 800, fall: ['#b791ff', '#d3bcff', '#f1e8ff'] },
     summer: { bloom: ['#3d2a94', '#5540bd', '#7560d8', '#9a89ea', '#c3b8fa'], leaf: ['#1f6b3a', '#2f8a46', '#55ad55'], grass: ['#24733a', '#389647', '#62b852'], strands: 75, leaves: 2100, fall: ['#7fc56b', '#c3b8fa'] },
@@ -17,64 +26,52 @@ const THEMES = {
     winter: { day: ['#F1F4F9', '#3A5F99', '#D2DAE6'], night: ['#0E1320', '#93B6F0', '#28334A'] },
 };
 const state = { season: 'spring', night: false, storm: false };
-try { Object.assign(state, JSON.parse(localStorage.getItem('portfolio-wisteria')) || {}); } catch (e) { /* storage blocked */ }
+try { Object.assign(state, JSON.parse(localStorage.getItem('portfolio-wisteria-v2')) || {}); } catch (e) { /* storage blocked */ }
 if (!SEASONS[state.season]) state.season = 'spring';
+const dark = () => state.night || state.storm;
 
 function applyTheme() {
-    const [paper, accent, line] = THEMES[state.season][state.night ? 'night' : 'day'];
+    const [paper, accent, line] = THEMES[state.season][dark() ? 'night' : 'day'];
     const vars = {
-        paper: state.storm ? `color-mix(in srgb, ${paper} 90%, #6b7488)` : paper,
+        paper: state.storm ? `color-mix(in srgb, ${paper} 80%, #1d2638)` : paper,
         accent, line,
-        ink: state.night ? '#F2EFF7' : '#242321',
-        muted: state.night ? '#ABA4BA' : '#6B665F',
+        ink: dark() ? '#F2EFF7' : '#242321',
+        muted: dark() ? '#B4AEC3' : '#6B665F',
     };
     Object.entries(vars).forEach(([name, value]) => document.documentElement.style.setProperty(`--color-${name}`, value));
-    document.documentElement.style.colorScheme = state.night ? 'dark' : 'light';
-    try { localStorage.setItem('portfolio-wisteria', JSON.stringify(state)); } catch (e) { /* storage blocked */ }
+    document.documentElement.style.colorScheme = dark() ? 'dark' : 'light';
+    try { localStorage.setItem('portfolio-wisteria-v2', JSON.stringify(state)); } catch (e) { /* storage blocked */ }
 }
 
-function startWeather() {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const cv = document.createElement('canvas');
-    cv.className = 'wisteria-weather';
-    cv.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(cv);
-    const g = cv.getContext('2d');
-    const bits = Array.from({ length: innerWidth < 700 ? 60 : 130 }, () => ({ x: Math.random(), y: Math.random(), v: 0.5 + Math.random(), p: Math.random() * 6.28 }));
-    let last = performance.now();
-    requestAnimationFrame(function draw(now) {
-        const dt = Math.min(0.05, (now - last) / 1000); last = now;
-        const w = innerWidth, h = innerHeight;
-        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-        g.clearRect(0, 0, w, h);
-        const winter = state.season === 'winter', rain = state.storm && !winter;
-        const colors = winter ? (state.night ? ['#ffffff'] : ['#8aa3cc']) : SEASONS[state.season].fall;
-        const count = state.storm || winter ? bits.length : Math.ceil(bits.length / 6);
-        g.font = '14px monospace';
-        g.strokeStyle = state.night ? 'rgba(190,205,255,.35)' : 'rgba(70,90,130,.3)';
-        for (let i = 0; i < count; i++) {
-            const b = bits[i];
-            b.y += dt * b.v * (rain ? 1.1 : state.storm ? 0.3 : 0.07);
-            b.x += dt * (state.storm ? b.v * (rain ? 0.35 : 0.5) : Math.sin(now / 900 + b.p) * 0.02);
-            if (b.y > 1.03) b.y = -0.03;
-            if (b.x > 1.03) b.x = -0.03;
-            const x = b.x * w, y = b.y * h;
-            if (rain && i % 3) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 6, y + 18); g.stroke(); continue; }
-            g.globalAlpha = 0.6;
-            g.fillStyle = colors[i % colors.length];
-            g.fillText(winter ? '*' : state.season === 'autumn' ? '♣' : '✿', x, y);
-            g.globalAlpha = 1;
-        }
-        requestAnimationFrame(draw);
-    });
+function makeScene() {
+    const root = document.createElement('div');
+    root.innerHTML = `
+        <canvas class="wisteria-sky" aria-hidden="true"></canvas>
+        <canvas class="wisteria-weather" aria-hidden="true"></canvas>
+        <div class="wisteria-dock">
+            <div class="wisteria-menu" id="wisteria-menu" hidden>
+                <button type="button" data-season="spring">Spring</button>
+                <button type="button" data-season="summer">Summer</button>
+                <button type="button" data-season="autumn">Autumn</button>
+                <button type="button" data-season="winter">Winter</button>
+                <button type="button" data-toggle="night"></button>
+                <button type="button" data-toggle="storm"></button>
+            </div>
+            <button type="button" class="wisteria-seed" aria-expanded="false" aria-controls="wisteria-menu" aria-label="Change the season and weather">❀</button>
+        </div>`;
+    document.body.appendChild(root);
+    return root;
 }
 
 function init(root) {
-    const cv = root.querySelector('canvas');
+    const cv = root.querySelector('.wisteria-sky');
     const g = cv.getContext('2d');
+    const front = root.querySelector('.wisteria-weather');
+    const f2 = front.getContext('2d');
+    const stage = document.querySelector('[data-wisteria-stage]');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const small = innerWidth < 700;
-    const letters = (root.dataset.words || 'turning ideas into experiences').toLowerCase().replace(/[^a-z]/g, '') || 'wisteria';
+    const letters = LINES.join('').replace(/[^a-z]/g, '');
 
     let seed = 11;
     const R = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };
@@ -142,16 +139,17 @@ function init(root) {
         return { x: R(-350, 1250), y: GROUND - 8 + d * 130, d, shade: R(0, 3) | 0, ch: pick('/\\|,;"'), s: 8 + d * 10, phase: R(0, 6.28) };
     }).sort((a, b) => a.y - b.y);
     const stars = Array.from({ length: 110 }, () => ({ x: R(-500, 1400), y: R(-60, 460), phase: R(0, 6.28), s: R(5, 13) }));
-    const flyers = Array.from({ length: small ? 260 : 520 }, () => ({ a: R(0, 6.28), r: R(40, 560), y: R(80, 720), speed: R(0.5, 1.7), s: R(7, 15), phase: R(0, 6.28), c: R(0, 9) | 0 }));
+    const flyers = Array.from({ length: small ? 420 : 900 }, () => ({ a: R(0, 6.28), r: R(40, 560), y: R(80, 720), speed: R(0.5, 1.7), s: R(7, 15), phase: R(0, 6.28), c: R(0, 9) | 0 }));
+    const rain = Array.from({ length: small ? 320 : 750 }, () => ({ x: R(), y: R(), v: R(0.8, 1.7), l: R(18, 46) }));
     const fireflies = Array.from({ length: 36 }, () => ({ x: R(100, 800), y: R(280, 660), phase: R(0, 6.28), speed: R(0.2, 0.7) }));
 
     /* ---------- hanging flower clusters, pre-drawn per season ---------- */
     let sprites = [];
     function buildSprites(season) {
         seed = 500;
-        const colors = !state.night && season === 'winter'
+        const colors = !dark() && season === 'winter'
             ? ['#3f4f7d', '#53699a', '#6d85b5', '#8aa1cb', '#a9bcdd']
-            : !state.night && season === 'spring'
+            : !dark() && season === 'spring'
                 ? ['#3b1d86', '#5124ad', '#6a35cc', '#8550e6', '#9d6ff5']
                 : SEASONS[season].bloom;
         sprites = Array.from({ length: 24 }, (_, n) => {
@@ -172,6 +170,10 @@ function init(root) {
                     put(x, ch, colors[shade], 40 + side * spread, y + R(-4, 4), R(8, 12.5) * (1 - t * 0.3));
                 }
             }
+            if (n % 3 === 0 && season !== 'winter') {
+                const line = LINES[(n / 3) % LINES.length];
+                for (let i = 0; i < line.length && 10 + i * 8 < len; i++) put(x, line[i], colors[4 - (n % 2)], 40, 10 + i * 8, 11);
+            }
             return { image: c, height: len + 24 };
         });
     }
@@ -180,43 +182,56 @@ function init(root) {
     let night = state.night ? 1 : 0, power = 0, yaw = 0, spin = 0, cos = 1, sin = 0;
     buildSprites(state.season);
 
+    const menu = root.querySelector('.wisteria-menu');
+    const seedButton = root.querySelector('.wisteria-seed');
     function refreshButtons() {
         root.querySelectorAll('[data-season]').forEach(b => b.setAttribute('aria-pressed', b.dataset.season === state.season));
         root.querySelector('[data-toggle="night"]').textContent = state.night ? '☾ Night' : '☀ Day';
-        root.querySelector('[data-toggle="storm"]').textContent = state.storm ? '⚡ Storm' : '❀ Calm';
+        root.querySelector('[data-toggle="storm"]').textContent = state.storm ? 'Clear sky' : 'Storm';
+    }
+    function openMenu(open) {
+        menu.hidden = !open;
+        seedButton.setAttribute('aria-expanded', open);
     }
     root.addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;
+        if (b === seedButton) { openMenu(menu.hidden); return; }
         if (b.dataset.season) state.season = b.dataset.season;
         if (b.dataset.toggle) state[b.dataset.toggle] = !state[b.dataset.toggle];
-        if (!b.dataset.toggle || b.dataset.toggle === 'night') buildSprites(state.season);
+        if (b.dataset.toggle === 'storm' && state.storm) { nextBolt = time + 0.8; openMenu(false); }
         applyTheme();
+        buildSprites(state.season);
         refreshButtons();
     });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') openMenu(false); });
     refreshButtons();
 
-    // Sideways drag turns the tree. Vertical swipes still scroll the page.
+    // Drag sideways on empty space in the hero to turn the tree.
     let dragX = null;
-    cv.addEventListener('pointerdown', e => { dragX = e.clientX; spin = 0; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', e => {
-        if (dragX === null) return;
-        const dx = e.clientX - dragX;
-        dragX = e.clientX; yaw += dx * 0.007; spin = dx * 0.3;
-    });
-    ['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, () => { dragX = null; }));
-    cv.addEventListener('keydown', e => {
-        if (e.key === 'ArrowLeft') yaw -= 0.15;
-        if (e.key === 'ArrowRight') yaw += 0.15;
-    });
+    const hero = stage && stage.closest('section');
+    if (hero) {
+        hero.classList.add('wisteria-hero');
+        hero.addEventListener('pointerdown', e => {
+            if (e.target.closest('a, button, p, h1')) return;
+            dragX = e.clientX; spin = 0;
+        });
+        addEventListener('pointermove', e => {
+            if (dragX === null) return;
+            const dx = e.clientX - dragX;
+            dragX = e.clientX; yaw += dx * 0.007; spin = dx * 0.3;
+        });
+        ['pointerup', 'pointercancel'].forEach(n => addEventListener(n, () => { dragX = null; }));
+    }
 
-    let width = 0, height = 0, scale = 1, dpr = 1;
-    new ResizeObserver(() => {
-        dpr = Math.min(devicePixelRatio || 1, small ? 1.5 : 2);
-        width = cv.clientWidth; height = cv.clientHeight;
-        cv.width = width * dpr; cv.height = height * dpr;
-        scale = Math.min(width / 720, height / 640);
-    }).observe(cv);
+    let width = 0, height = 0, dpr = 1;
+    function resize() {
+        dpr = Math.min(devicePixelRatio || 1, small ? 1.25 : 1.5);
+        width = innerWidth; height = innerHeight;
+        [cv, front].forEach(c => { c.width = width * dpr; c.height = height * dpr; });
+    }
+    addEventListener('resize', resize);
+    resize();
 
     function project(x, y, z) {
         const dx = x - 450, rx = dx * cos - z * sin, rz = dx * sin + z * cos, k = 1100 / (1100 + rz);
@@ -224,10 +239,10 @@ function init(root) {
     }
 
     /* ---------- animation ---------- */
-    let time = 0, last = 0, flash = 0, nextBolt = 2, bolt = [], frameId = 0, visible = false;
+    let time = 0, last = 0, flash = 0, nextBolt = 2, bolt = [], quake = 0;
 
     function frame(now) {
-        frameId = requestAnimationFrame(frame);
+        requestAnimationFrame(frame);
         const slow = reduced.matches ? 0.25 : 1;
         const dt = Math.min(0.05, (now - last) / 1000 || 0.016) * slow;
         last = now; time += dt;
@@ -240,48 +255,105 @@ function init(root) {
 
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, width, height);
+        f2.setTransform(dpr, 0, 0, dpr, 0, 0);
+        f2.clearRect(0, 0, width, height);
 
-        // soft rings and a sun or moon, echoing the site's line style
-        const styles = getComputedStyle(document.documentElement);
-        g.strokeStyle = styles.getPropertyValue('--color-accent');
-        g.globalAlpha = 0.22; g.lineWidth = 1;
-        g.beginPath(); g.arc(width / 2, height / 2, width * 0.47, 0, 6.29); g.setLineDash([3, 5]); g.stroke(); g.setLineDash([]);
-        g.globalAlpha = 1 - power * 0.8;
-        const orbX = width * 0.84, orbY = height * 0.14;
-        g.fillStyle = state.night ? '#d9d2f5' : '#f0b84a';
-        g.beginPath(); g.arc(orbX, orbY, 16, 0, 6.29); g.fill();
-        if (state.night) { g.fillStyle = styles.getPropertyValue('--color-paper'); g.beginPath(); g.arc(orbX + 8, orbY - 5, 14, 0, 6.29); g.fill(); }
-        g.globalAlpha = 1;
+        // sky over the whole page
+        const sky = g.createLinearGradient(0, 0, 0, height);
+        const top = state.storm ? '8,12,28' : state.night ? '28,18,70'
+            : { spring: '150,190,240', summer: '110,190,230', autumn: '236,170,110', winter: '150,175,215' }[state.season];
+        sky.addColorStop(0, `rgba(${top},${state.storm ? 0.95 : 0.5})`);
+        sky.addColorStop(1, `rgba(${top},${state.storm ? 0.25 : 0})`);
+        g.fillStyle = sky; g.fillRect(0, 0, width, height);
+
+        if (!state.storm) {
+            if (state.night) for (const star of stars) {
+                g.globalAlpha = 0.25 + 0.75 * Math.pow(Math.sin(t * 1.3 + star.phase) * 0.5 + 0.5, 3);
+                put(g, star.s > 11 ? '✦' : '·', '#f1ecff', ((star.x + 500) / 1900) * width, ((star.y + 60) / 520) * height * 0.8, star.s * 1.2);
+            }
+            g.globalAlpha = 1;
+            const orbX = width * 0.92, orbY = 110;
+            g.fillStyle = state.night ? '#d9d2f5' : '#f0b84a';
+            g.beginPath(); g.arc(orbX, orbY, 24, 0, 6.29); g.fill();
+            if (state.night) { g.fillStyle = '#1c1540'; g.beginPath(); g.arc(orbX + 11, orbY - 8, 20, 0, 6.29); g.fill(); }
+        }
+
+        // rolling storm clouds
+        if (power > 0.02) for (let i = 0; i < 14; i++) {
+            const radius = width * (0.14 + (i % 4) * 0.04);
+            const x = ((i * 0.137 * width + t * (30 + (i % 5) * 18)) % (width + radius * 2)) - radius;
+            const y = (i % 3) * height * 0.07 - 20 + Math.sin(t * 0.7 + i) * 12;
+            const cloud = g.createRadialGradient(x, y, 0, x, y, radius);
+            const lit = 40 + flash * 170;
+            cloud.addColorStop(0, `rgba(${lit},${lit + 4},${lit + 28},${0.75 * power})`);
+            cloud.addColorStop(1, 'rgba(20,22,40,0)');
+            g.fillStyle = cloud; g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+        }
+
+        // lines drifting across the sky like vines
+        g.font = '13px monospace'; g.textBaseline = 'middle';
+        g.fillStyle = dark() ? 'rgba(190,175,255,.16)' : 'rgba(90,60,150,.13)';
+        LINES.forEach((line, i) => {
+            const span = width + 420;
+            const x = ((i * 390 + t * (12 + power * 160)) % span) - 320;
+            g.fillText(line, x, height * (0.12 + i * 0.19) + Math.sin(t * 0.6 + i * 2) * 14);
+        });
 
         // lightning
-        flash *= Math.exp(-dt * 6);
-        if (state.storm && !winter && !reduced.matches && t > nextBolt) {
-            nextBolt = t + R(5, 10); flash = 1;
-            let x = R(0.15, 0.85) * width; bolt = [[x, -10]];
-            for (let y = 30; y < height * 0.6; y += 40) bolt.push([x += R(-30, 30), y]);
+        flash *= Math.exp(-dt * 5);
+        quake *= Math.exp(-dt * 3);
+        if (state.storm && !reduced.matches && t > nextBolt) {
+            nextBolt = t + R(3.5, 7); flash = 1; quake = 1;
+            let x = R(0.1, 0.9) * width;
+            const main = [[x, -20]];
+            for (let y = 30; y < height * 0.85; y += 45) main.push([x += R(-42, 42), y]);
+            bolt = [main];
+            for (let b = 0; b < 3; b++) {
+                let [bx, by] = main[R(2, main.length - 3) | 0];
+                const side = b % 2 ? 1 : -1, branch = [[bx, by]];
+                for (let i = 0; i < 5; i++) branch.push([bx += side * R(12, 44), by += R(14, 40)]);
+                bolt.push(branch);
+            }
         }
         if (flash > 0.02) {
-            g.strokeStyle = state.night ? `rgba(245,240,255,${flash})` : `rgba(110,90,200,${flash})`; g.lineWidth = 2.5; g.beginPath();
-            bolt.forEach(p => g.lineTo(p[0], p[1])); g.stroke();
+            g.fillStyle = `rgba(185,190,255,${flash * 0.32})`; g.fillRect(0, 0, width, height);
+            [[14, 0.18], [6, 0.4], [2.2, 1]].forEach(([size, alpha]) => {
+                g.strokeStyle = `rgba(230,232,255,${flash * alpha})`;
+                bolt.forEach((path, i) => {
+                    g.lineWidth = i ? size * 0.5 : size;
+                    g.beginPath(); path.forEach(p => g.lineTo(p[0], p[1])); g.stroke();
+                });
+            });
         }
 
-        // scene
-        const s = scale;
-        g.setTransform(dpr * s, 0, 0, dpr * s, dpr * (width / 2 - 450 * s), dpr * (height / 2 - 400 * s));
-
-        for (const star of stars) {
-            g.globalAlpha = night * (1 - power) * (0.3 + 0.7 * Math.pow(Math.sin(t * 1.3 + star.phase) * 0.5 + 0.5, 3));
-            if (g.globalAlpha > 0.02) put(g, star.s > 11 ? '✦' : '·', '#f1ecff', star.x, star.y, star.s * 1.4);
+        // where the tree stands: beside the headline first, then behind the page
+        const box = stage && stage.getBoundingClientRect();
+        let cx = width / 2, cyPos = height * 0.55, fade = 0.14, fit = Math.min(width / 760, height / 700);
+        if (box) {
+            const bottom = box.bottom + scrollY;
+            const away = clamp((scrollY - Math.max(0, bottom - height)) / (height * 0.55), 0, 1);
+            const homeX = box.left + box.width / 2;
+            const homeY = Math.max(box.top + box.height / 2, height * 0.52);
+            const homeFit = width >= 1024 ? Math.min(height / 660, width * 0.56 / 760) : Math.min(box.width / 640, box.height / 620);
+            cx = homeX + (width / 2 - homeX) * away;
+            cyPos = homeY + (height * 0.55 - homeY) * away;
+            fit = homeFit + (fit - homeFit) * away;
+            fade = 1 - away * (dark() ? 0.82 : 0.86);
         }
-        g.globalAlpha = 1;
+        const shake = reduced.matches ? 0 : power * 4 + quake * 12;
+        g.setTransform(dpr * fit, 0, 0, dpr * fit,
+            dpr * (cx - 450 * fit + Math.sin(t * 31) * shake),
+            dpr * (cyPos - 390 * fit + Math.sin(t * 47) * shake * 0.6));
+        const alpha = value => { g.globalAlpha = value * fade; };
+        alpha(1);
 
         for (const p of grass) {
-            if (p.x < 180 || p.x > 720 || p.y > GROUND + 45) continue;
+            if (p.x < 130 || p.x > 770 || p.y > GROUND + 50) continue;
             const sway = Math.sin(t * (1.3 + power * 5) + p.x * 0.018 + p.phase * 0.3) * (2 + power * 5) + power * 12;
             put(g, p.ch, season.grass[p.shade], p.x + sway, p.y, p.s);
         }
 
-        const lean = y => power * Math.pow(clamp((GROUND - y) / 480, 0, 1), 2) * (26 + gust * 18);
+        const lean = y => power * Math.pow(clamp((GROUND - y) / 480, 0, 1), 2) * (58 + gust * 46);
         for (const p of wood) {
             const q = project(p.x, p.y, p.z);
             put(g, p.ch, p.color, q[0] + lean(p.y), q[1], p.s * q[2]);
@@ -299,10 +371,10 @@ function init(root) {
         const SLICES = 7;
         for (const [r, [px, py, k, depth]] of placed) {
             const sprite = sprites[r.sprite];
-            const bend = Math.sin(t * 1.2 + r.phase) * 0.09 + power * (0.8 + gust * 0.4 + Math.sin(t * 4.5 + r.phase * 3) * 0.18);
+            const bend = Math.sin(t * 1.2 + r.phase) * 0.09 + power * (1.15 + gust * 0.6 + Math.sin(t * 6 + r.phase * 3) * 0.3);
             const part = sprite.height / SLICES, size = r.size * k;
             let x = px + lean(r.y), y = py;
-            g.globalAlpha = clamp(0.9 - depth / 600, 0.5, 1);
+            alpha(clamp(0.9 - depth / 600, 0.5, 1));
             for (let i = 0; i < SLICES; i++) {
                 const angle = bend * (0.4 + (i / SLICES) * 0.9);
                 g.save(); g.translate(x, y); g.rotate(-angle);
@@ -311,13 +383,13 @@ function init(root) {
                 x += Math.sin(angle) * part * size; y += Math.cos(angle) * part * size;
             }
         }
-        g.globalAlpha = 1;
+        alpha(1);
 
         // petals, leaves or snow
         const active = Math.round((winter ? 0.6 : 0.18) * flyers.length + power * flyers.length * (winter ? 0.4 : 0.82));
         for (let i = 0; i < active; i++) {
             const p = flyers[i];
-            p.a += dt * p.speed * (0.12 + power * (1.9 + gust)) * (300 / (p.r + 120));
+            p.a += dt * p.speed * (0.12 + power * (3.2 + gust * 1.6)) * (300 / (p.r + 120));
             p.y += dt * (p.speed * 30 + power * Math.sin(t * 2 + p.phase) * 90);
             p.r = clamp(p.r + dt * Math.sin(t * 0.8 + p.phase) * 60 * power, 40, 600);
             if (p.y > GROUND + 60) p.y = winter ? -40 : R(160, 380);
@@ -329,24 +401,49 @@ function init(root) {
         // fireflies on calm nights
         const glow = night * (1 - power) * (winter ? 0 : 1);
         if (glow > 0.02) for (const f of fireflies) {
-            g.globalAlpha = glow * (0.4 + 0.6 * Math.sin(t * 3 + f.phase) ** 2);
+            g.globalAlpha = fade * glow * (0.4 + 0.6 * Math.sin(t * 3 + f.phase) ** 2);
             put(g, '•', '#ffe9a0', f.x + Math.sin(t * f.speed + f.phase) * 60, f.y + Math.cos(t * f.speed * 1.7 + f.phase) * 30, 14);
         }
         g.globalAlpha = 1;
 
+        // driving rain (or blizzard) behind and in front of the page
+        if (power > 0.05) {
+            const layer = (ctx, from, to, color, thick, speed, stretch) => {
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = thick; ctx.beginPath();
+                for (let i = from; i < to; i++) {
+                    const d = rain[i];
+                    d.y += d.v * dt * speed * (winter ? 0.35 : 1);
+                    d.x += d.v * dt * speed * (0.55 + gust * 0.25) * (winter ? 0.8 : 1);
+                    if (d.y > 1.05) d.y -= 1.1;
+                    if (d.x > 1.05) d.x -= 1.1;
+                    const x = d.x * width, y = d.y * height;
+                    if (winter) { ctx.moveTo(x + thick * 2, y); ctx.arc(x, y, thick * 1.6, 0, 6.29); continue; }
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x + d.l * stretch * (0.55 + gust * 0.2), y + d.l * stretch);
+                }
+                if (winter) ctx.fill(); else ctx.stroke();
+            };
+            const split = (rain.length * 0.86) | 0;
+            layer(g, 0, split, `rgba(160,185,255,${0.45 * power})`, 1, 1.5, 1);
+            layer(f2, split, rain.length, `rgba(205,218,255,${0.28 * power})`, 1.8, 2.3, 1.7);
+            for (let i = 0; i < (small ? 14 : 34); i++) {
+                const p = flyers[i];
+                const x = ((p.a * 260 + t * (420 + p.speed * 260)) % (width + 200)) - 100;
+                const y = ((p.y / 720) * height + Math.sin(t * 3 + p.phase) * 60 + t * 40) % height;
+                f2.globalAlpha = 0.65 * power;
+                put(f2, winter ? '❄' : state.season === 'autumn' ? '♣' : '✿', season.fall[p.c % season.fall.length], x, y, p.s * 1.8);
+            }
+            f2.globalAlpha = 1;
+        }
     }
 
-    // Only animate while the section is on screen.
-    new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting && !visible) { visible = true; last = performance.now(); frameId = requestAnimationFrame(frame); }
-        if (!entry.isIntersecting && visible) { visible = false; cancelAnimationFrame(frameId); }
-    }).observe(root);
+    requestAnimationFrame(frame);
 }
 
 function start() {
     applyTheme();
-    startWeather();
-    document.querySelectorAll('[data-wisteria]').forEach(init);
+    init(makeScene());
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
 else start();
